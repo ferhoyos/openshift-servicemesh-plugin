@@ -46,16 +46,9 @@ jobs:
         ref: ${{ matrix.branch }}
         token: ${{ secrets.USER_TOKEN }}
 
-    # Release branches may not contain the composite action; workflow_dispatch uses main.
-    - name: Load composite action from default branch
-      run: |
-        set -euo pipefail
-        default_branch="${{ github.event.repository.default_branch }}"
-        git fetch origin "${default_branch}"
-        git checkout "origin/${default_branch}" -- .github/actions/configure-kiali-bot-git
-
     - name: Configure git signing
-      uses: ./.github/actions/configure-kiali-bot-git
+      # Fork test: moving branch ref (→ ferhoyos/kiali@master, then kiali/kiali@<sha> after #10566).
+      uses: ferhoyos/kiali/.github/actions/configure-kiali-bot-git@ci/kiali-bot-signed-commits
       with:
         signing-key: ${{ secrets.USER_SIGNING_KEY }}
 
