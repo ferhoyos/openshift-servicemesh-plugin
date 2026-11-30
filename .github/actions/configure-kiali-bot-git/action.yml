@@ -16,13 +16,48 @@ runs:
       git config --global user.name 'ferhoyos'
       git config --global user.email '122779323+ferhoyos@users.noreply.github.com'
 
-      # Load the private key from the workflow secret (public key must be a Signing Key on kiali-bot).
+      # Load the private key from the workflow secret (public key must be a Signing Key on the GitHub user).
+      if [ -z "${SSH_SIGNING_KEY//[[:space:]]/}" ]; then
+        echo "::error::signing-key is empty; check USER_SIGNING_KEY (or KIALI_BOT_SIGNING_KEY)"
+        exit 1
+      fi
       mkdir -p ~/.ssh
-      printf '%s\n' "$SSH_SIGNING_KEY" > ~/.ssh/kiali-bot-signing
+      printf '%s' "$SSH_SIGNING_KEY" > ~/.ssh/kiali-bot-signing
+      # Private keys require a trailing newline; avoid duplicating if already present.
+      if [ "$(tail -c 1 ~/.ssh/kiali-bot-signing | wc -l | tr -d ' ')" -eq 0 ]; then
+        printf '\n' >> ~/.ssh/kiali-bot-signing
+      fi
       chmod 600 ~/.ssh/kiali-bot-signing
-      ssh-keygen -y -f ~/.ssh/kiali-bot-signing > ~/.ssh/kiali-bot-signing.pub
+
+      key_lines="$(wc -l < ~/.ssh/kiali-bot-signing | tr -d ' ')"
+      key_head="$(head -n 1 ~/.ssh/kiali-bot-signing)"
+      echo "Signing key file: ${key_lines} lines, starts with: ${key_head}"
+      case "$key_head" in
+        '-----BEGIN OPENSSH PRIVATE KEY-----'|'-----BEGIN EC PRIVATE KEY-----'|'-----BEGIN RSA PRIVATE KEY-----')
+          ;;
+        *)
+          echo "::error::signing-key must be a PEM/OpenSSH private key (got unexpected first line). Export the full private key from Bitwarden, not the public key or fingerprint."
+          exit 1
+          ;;
+      esac
+      if [ "$key_lines" -lt 2 ]; then
+        echo "::error::signing-key looks like a single line; paste the multi-line private key with BEGIN/END headers into the secret."
+        exit 1
+      fi
+      if grep -q 'ENCRYPTED' ~/.ssh/kiali-bot-signing; then
+        echo "::error::signing-key is passphrase-encrypted; use a key with an empty passphrase for Actions (ssh-keygen -p -N \"\")."
+        exit 1
+      fi
+      if ! ssh-keygen -y -f ~/.ssh/kiali-bot-signing > ~/.ssh/kiali-bot-signing.pub 2> ~/.ssh/kiali-bot-signing.err; then
+        echo "::error::ssh-keygen could not read the signing-key ($(tr -d '\n' < ~/.ssh/kiali-bot-signing.err)). See workflow log above for line count and header."
+        exit 1
+      fi
+      echo "Signing key public fingerprint: $(ssh-keygen -lf ~/.ssh/kiali-bot-signing.pub)"
       eval "$(ssh-agent -s)"
-      ssh-add ~/.ssh/kiali-bot-signing
+      if ! SSH_ASKPASS= DISPLAY= ssh-add ~/.ssh/kiali-bot-signing 2> ~/.ssh/kiali-bot-signing.err; then
+        echo "::error::ssh-add failed ($(tr -d '\n' < ~/.ssh/kiali-bot-signing.err))"
+        exit 1
+      fi
 
       # Git 2.34+ SSH signatures; GitHub shows commits as Verified when the key matches the account.
       git config --global gpg.format ssh
