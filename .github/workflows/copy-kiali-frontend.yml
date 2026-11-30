@@ -47,8 +47,8 @@ jobs:
         token: ${{ secrets.USER_TOKEN }}
 
     - name: Configure git signing
-      # Fork test: moving branch ref (→ ferhoyos/kiali@master, then kiali/kiali@<sha> after #10566).
-      uses: ferhoyos/kiali/.github/actions/configure-kiali-bot-git@ci/kiali-bot-signed-commits
+      # Fork test: @master now; then kiali/kiali@<sha> after #10566.
+      uses: ferhoyos/kiali/.github/actions/configure-kiali-bot-git@master
       with:
         signing-key: ${{ secrets.USER_SIGNING_KEY }}
 
