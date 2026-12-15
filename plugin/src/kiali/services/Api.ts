@@ -10,7 +10,7 @@ import type { DurationInSeconds, Password, TimeInSeconds, UserName } from '../ty
 import { HTTP_VERBS } from '../types/Common';
 import type { DashboardModel } from 'types/Dashboards';
 import type { GrafanaInfo } from '../types/GrafanaInfo';
-import type { AIUsageResponse, ChatSessionUsageResponse } from '../types/Chatbot';
+import type { AIUsageResponse, ChatSessionUsageResponse, TroubleshootingProblem } from '../types/Chatbot';
 import type { GraphDefinition, GraphElementsQuery, NodeParamsType } from '../types/Graph';
 import { NodeType } from '../types/Graph';
 import type {
@@ -47,13 +47,7 @@ import type {
 } from '../types/IstioObjects';
 import { DestinationRuleC } from '../types/IstioObjects';
 import type { ComponentStatus, IstiodResourceThresholds } from '../types/IstioStatus';
-import type {
-  ConfigurationValidation,
-  TracingCheck,
-  TracingInfo,
-  TracingResponse,
-  TracingSingleResponse
-} from '../types/TracingInfo';
+import type { TracingCheck, TracingInfo, TracingResponse, TracingSingleResponse } from '../types/TracingInfo';
 import type { ControlPlane, MeshDefinition, MeshQuery } from '../types/Mesh';
 import type {
   DashboardQuery,
@@ -367,19 +361,6 @@ export const getNamespaceTls = (namespace: string, cluster?: string): Promise<Ap
   }
 
   return newRequest<TLSStatus>(HTTP_VERBS.GET, urls.namespaceTls(namespace), queryParams, {});
-};
-
-export const getNamespaceValidations = (
-  namespace: string,
-  cluster?: string
-): Promise<ApiResponse<ValidationStatus>> => {
-  const queryParams: ClusterParam = {};
-
-  if (cluster) {
-    queryParams.clusterName = cluster;
-  }
-
-  return newRequest<ValidationStatus>(HTTP_VERBS.GET, urls.namespaceValidations(namespace), queryParams, {});
 };
 
 export const updateNamespace = (
@@ -1579,14 +1560,6 @@ export const getDiagnoseStatus = (cluster?: string): Promise<ApiResponse<Tracing
   return newRequest<TracingCheck>(HTTP_VERBS.GET, urls.tracingDiagnose, queryParams, {});
 };
 
-export const checkTracingConfig = (config: string, cluster?: string): Promise<ApiResponse<ConfigurationValidation>> => {
-  const queryParams: ClusterParam = {};
-  if (cluster) {
-    queryParams.clusterName = cluster;
-  }
-  return newRequest<ConfigurationValidation>(HTTP_VERBS.POST, urls.tracingTestConfig, queryParams, config);
-};
-
 export const getChatPrompts = (category?: string): Promise<ApiResponse<Prompt[]>> => {
   const params: { [key: string]: string } = {};
   if (category) {
@@ -1620,8 +1593,15 @@ export const deleteChatConversations = (conversationIDs: string): Promise<ApiRes
   return newRequest<Record<string, string>>(HTTP_VERBS.DELETE, urls.chatDeleteConversations, { conversationIDs }, {});
 };
 
-export const getAISessionUsage = (n?: number): Promise<ApiResponse<ChatSessionUsageResponse>> => {
-  const params: { [key: string]: string } = { _ts: Date.now().toString() };
+export const getAITroubleshooting = (): Promise<ApiResponse<TroubleshootingProblem[]>> => {
+  return newRequest<TroubleshootingProblem[]>(HTTP_VERBS.POST, urls.aiTroubleshooting, {}, {});
+};
+
+export const getAISessionUsage = (
+  n?: number,
+  request: 'all' | 'chat' | 'troubleshooting' = 'all'
+): Promise<ApiResponse<ChatSessionUsageResponse>> => {
+  const params: { [key: string]: string } = { _ts: Date.now().toString(), request };
   if (n) {
     params.n = n.toString();
   }
@@ -1639,7 +1619,7 @@ export const getAIUsage = (
   consumption?: boolean,
   limit?: number
 ): Promise<ApiResponse<AIUsageResponse>> => {
-  const params: { [key: string]: string } = { request: request || 'chat' };
+  const params: { [key: string]: string } = { request: request || 'all' };
 
   if (window) {
     params.window = window;

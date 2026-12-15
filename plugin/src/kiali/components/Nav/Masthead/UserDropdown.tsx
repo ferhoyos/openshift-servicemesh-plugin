@@ -5,7 +5,7 @@ import { MILLISECONDS } from '../../../types/Common';
 import type { KialiAppState, LoginSession } from '../../../store/Store';
 import { authenticationConfig } from '../../../config/AuthenticationConfig';
 import { AuthStrategy } from '../../../types/Auth';
-import moment from 'moment';
+import { diffMs, isSameOrBefore } from 'utils/DateTimeUtils';
 import type { KialiDispatch } from 'types/Redux';
 import { LoginThunkActions } from '../../../actions/LoginThunkActions';
 import { connect } from 'react-redux';
@@ -13,27 +13,33 @@ import * as API from '../../../services/Api';
 import { kialiStyle } from 'styles/StyleUtils';
 import { namespacesPerClusterSelector } from 'store/Selectors';
 import { PreferencesModal } from './PreferencesModal';
+import { AIUsageModal } from 'components/AIUsage';
 import { isParentOwnedAppearance } from 'utils/AppearanceUtils';
 import { Divider, Dropdown, DropdownGroup, DropdownItem, DropdownList, MenuToggle } from '@patternfly/react-core';
 import type { MenuToggleElement } from '@patternfly/react-core';
 import { t } from 'utils/I18nUtils';
+import { GlobalActions } from 'actions/GlobalActions';
 
 type ReduxStateProps = {
+  aiEnabled: boolean;
   clusters?: string[];
+  isPreferencesOpen: boolean;
   session?: LoginSession;
 };
 
 type ReduxDispatchProps = {
+  closePreferences: () => void;
   extendSession: (session: LoginSession) => void;
   logout: () => void;
+  openPreferences: () => void;
 };
 
 type UserProps = ReduxStateProps & ReduxDispatchProps;
 
 type UserState = {
   checkSessionTimerId?: ReturnType<typeof setInterval>;
+  isAIUsageOpen: boolean;
   isDropdownOpen: boolean;
-  isPreferencesOpen: boolean;
   isSessionTimeoutDismissed: boolean;
   showSessionTimeOut: boolean;
   timeCountDownSeconds: number;
@@ -52,8 +58,8 @@ class UserDropdownComponent extends React.Component<UserProps, UserState> {
       showSessionTimeOut: false,
       timeCountDownSeconds: this.timeLeft() / MILLISECONDS,
       isSessionTimeoutDismissed: false,
-      isDropdownOpen: false,
-      isPreferencesOpen: false
+      isAIUsageOpen: false,
+      isDropdownOpen: false
     };
   }
 
@@ -83,13 +89,14 @@ class UserDropdownComponent extends React.Component<UserProps, UserState> {
   }
 
   timeLeft = (): number => {
-    const expiresOn = moment(this.props.session!.expiresOn);
+    const expiresOn = new Date(this.props.session!.expiresOn);
+    const now = new Date();
 
-    if (expiresOn <= moment()) {
+    if (isSameOrBefore(expiresOn, now)) {
       this.props.logout();
     }
 
-    return expiresOn.diff(moment());
+    return diffMs(expiresOn, now);
   };
 
   checkSession = (): void => {
@@ -131,21 +138,28 @@ class UserDropdownComponent extends React.Component<UserProps, UserState> {
     });
   };
 
-  openPreferences = (): void => {
+  openAIUsage = (): void => {
     this.setState({
       isDropdownOpen: false,
-      isPreferencesOpen: true
+      isAIUsageOpen: true
     });
   };
 
-  closePreferences = (): void => {
+  closeAIUsage = (): void => {
     this.setState({
-      isPreferencesOpen: false
+      isAIUsageOpen: false
     });
+  };
+
+  openPreferences = (): void => {
+    this.setState({ isDropdownOpen: false });
+    this.props.openPreferences();
   };
 
   render(): React.ReactNode {
-    const { isDropdownOpen, isPreferencesOpen } = this.state;
+    const { isAIUsageOpen, isDropdownOpen } = this.state;
+    const { isPreferencesOpen } = this.props;
+    const showAIUsage = this.props.aiEnabled;
     const showPreferences = !isParentOwnedAppearance();
 
     const clusterIsInSessionInfo = (cluster: string): boolean =>
@@ -169,7 +183,7 @@ class UserDropdownComponent extends React.Component<UserProps, UserState> {
       });
     }
     const hasDropdownActions =
-      showPreferences || canLogout || loggedInClusters.length > 0 || loggedOutClusters.length > 0;
+      showAIUsage || showPreferences || canLogout || loggedInClusters.length > 0 || loggedOutClusters.length > 0;
 
     return (
       <>
@@ -237,12 +251,17 @@ class UserDropdownComponent extends React.Component<UserProps, UserState> {
               </>
             )}
 
+            {showAIUsage && (
+              <DropdownItem data-test="ai-usage" key={'ai_usage_option'} onClick={this.openAIUsage}>
+                {t('AI Usage')}
+              </DropdownItem>
+            )}
             {showPreferences && (
               <DropdownItem data-test="preferences" key={'preferences_option'} onClick={this.openPreferences}>
                 {t('Preferences')}
               </DropdownItem>
             )}
-            {showPreferences && canLogout && <Divider component="li" />}
+            {(showAIUsage || showPreferences) && canLogout && <Divider component="li" />}
             {canLogout && (
               <DropdownItem data-test="user-logout" key={'user_logout_option'} onClick={this.handleLogout}>
                 {t('Logout')}
@@ -251,7 +270,8 @@ class UserDropdownComponent extends React.Component<UserProps, UserState> {
           </Dropdown>
         )}
 
-        <PreferencesModal isOpen={isPreferencesOpen} onClose={this.closePreferences} />
+        <AIUsageModal isOpen={isAIUsageOpen} onClose={this.closeAIUsage} />
+        <PreferencesModal isOpen={isPreferencesOpen} onClose={this.props.closePreferences} />
 
         {authenticationConfig.strategy === AuthStrategy.openshift && authenticationConfig.logoutEndpoint && (
           <form id="openshiftlogout" action={authenticationConfig.logoutEndpoint} method="post">
@@ -268,13 +288,17 @@ class UserDropdownComponent extends React.Component<UserProps, UserState> {
 }
 
 const mapStateToProps = (state: KialiAppState): ReduxStateProps => ({
+  aiEnabled: state.ai.enabled,
   clusters: Array.from(namespacesPerClusterSelector(state).keys()),
+  isPreferencesOpen: state.globalState.preferencesOpen,
   session: state.authentication.session
 });
 
 const mapDispatchToProps = (dispatch: KialiDispatch): ReduxDispatchProps => ({
+  closePreferences: () => dispatch(GlobalActions.setPreferencesOpen(false)),
   logout: () => dispatch(LoginThunkActions.logout()),
-  extendSession: (session: LoginSession) => dispatch(LoginThunkActions.extendSession(session))
+  extendSession: (session: LoginSession) => dispatch(LoginThunkActions.extendSession(session)),
+  openPreferences: () => dispatch(GlobalActions.setPreferencesOpen(true))
 });
 
 export const UserDropdown = connect(mapStateToProps, mapDispatchToProps)(UserDropdownComponent);
