@@ -1,25 +1,30 @@
 import * as React from 'react';
-import deepFreeze from 'deep-freeze';
+import { deepFreeze } from '../../utils/deepFreeze';
 import { PopoverPosition } from '@patternfly/react-core';
-import { Th } from '@patternfly/react-table';
-import { AppListItem } from '../../types/AppList';
-import { AppWorkload } from 'types/App';
-import { WorkloadListItem, Workload } from '../../types/Workload';
-import { ServiceListItem } from '../../types/ServiceList';
-import { dicTypeToGVK, IstioConfigItem } from '../../types/IstioConfigList';
+import type { Th } from '@patternfly/react-table';
+import type { AppListItem } from '../../types/AppList';
+import type { AppWorkload } from 'types/App';
+import type { WorkloadListItem, Workload } from '../../types/Workload';
+import type { ServiceListItem } from '../../types/ServiceList';
+import type { IstioConfigItem } from '../../types/IstioConfigList';
+import { dicTypeToGVK } from '../../types/IstioConfigList';
 import * as Renderers from './Renderers';
-import { Health } from '../../types/Health';
+import { LabelsPopoverBody } from './LabelsHeader';
+import type { Health } from '../../types/Health';
 import { isIstioNamespace, serverConfig } from 'config/ServerConfig';
-import { NamespaceInfo } from '../../types/NamespaceInfo';
-import { StatefulFiltersRef } from '../Filters/StatefulFilters';
-import { PFBadges, PFBadgeType } from '../../components/Pf/PfBadges';
+import type { NamespaceInfo } from '../../types/NamespaceInfo';
+import type { StatefulFiltersRef } from '../Filters/StatefulFilters';
+import type { PFBadgeType } from '../../components/Pf/PfBadges';
+import { PFBadges } from '../../components/Pf/PfBadges';
 import { getGVKTypeString, kindToStringIncludeK8s } from '../../utils/IstioConfigUtils';
 import { TypePopoverBody, TypePopoverHeader } from '../../pages/Namespaces/TypeHeader';
 import { HealthPopoverBody, HealthPopoverHeader } from '../../pages/Namespaces/HealthHeader';
+import type { TroubleshootingListItem } from 'pages/Troubleshooting/TroubleshootingListConfig';
+import { troubleshootingListResource } from 'pages/Troubleshooting/TroubleshootingListConfig';
 
 export type SortResource = AppListItem | WorkloadListItem | ServiceListItem;
 export type TResource = SortResource | IstioConfigItem;
-export type RenderResource = TResource | NamespaceInfo;
+export type RenderResource = TResource | NamespaceInfo | TroubleshootingListItem;
 export type Renderer<R extends RenderResource> = (
   item: R,
   config: Resource,
@@ -129,6 +134,12 @@ const namespace: ResourceType<TResource> = {
 
 const labels: ResourceType<RenderResource> = {
   id: 'labels',
+  info: {
+    popover: React.createElement(LabelsPopoverBody),
+    popoverProps: {
+      position: PopoverPosition.top
+    }
+  },
   name: 'Labels',
   param: 'lb',
   title: 'Labels',
@@ -319,6 +330,7 @@ type Config = {
   istio: Resource;
   namespaces: Resource;
   services: Resource;
+  troubleshooting: Resource;
   workloads: Resource;
 };
 
@@ -327,6 +339,7 @@ const conf: Config = {
   istio: istio,
   namespaces: namespacesList,
   services: services,
+  troubleshooting: troubleshootingListResource,
   workloads: workloads
 };
 

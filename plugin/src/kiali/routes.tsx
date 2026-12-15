@@ -18,7 +18,11 @@ import { t } from 'utils/I18nUtils';
 import type { RouteObject } from 'react-router';
 import { WildcardRoute } from 'routes/WildcardRoute';
 import { NamespaceDetailsRoute } from 'routes/NamespaceDetailsRoute';
-import { AIDashboardPage } from 'pages/AIDashboard/AIDashboardPage';
+import { TroubleshootingPage } from 'pages/Troubleshooting/TroubleshootingPage';
+import { serverConfig } from 'config/ServerConfig';
+
+const TroubleshootingRoute = (): React.JSX.Element =>
+  serverConfig.troubleshootingEnabled === false ? <WildcardRoute /> : <TroubleshootingPage />;
 
 /**
  * Return array of objects that describe vertical menu
@@ -39,9 +43,15 @@ const navMenuItems: MenuItem[] = [
   },
   {
     id: 'mesh',
-    separator: true,
     title: t('Mesh'),
     to: `/${Paths.MESH}`
+  },
+  {
+    id: 'troubleshooting',
+    separator: true,
+    title: t('Troubleshooting'),
+    to: `/${Paths.TROUBLESHOOTING}`,
+    pathsActive: [new RegExp(`^/${Paths.TROUBLESHOOTING}(?:\\?.*)?$`)]
   },
   {
     id: 'namespaces',
@@ -78,19 +88,13 @@ const navMenuItems: MenuItem[] = [
     id: 'tracing',
     title: t('Distributed Tracing'),
     to: `/${Paths.TRACING}`
-  },
-  {
-    id: 'ai',
-    title: t('AI Dashboard'),
-    to: '/ai',
-    pathsActive: [/^\/ai\/(.*)/]
   }
 ];
 
 const pathRoutes: RouteObject[] = [
   {
-    path: `/${Paths.AI}`,
-    element: <AIDashboardPage />
+    path: `/${Paths.TROUBLESHOOTING}`,
+    element: <TroubleshootingRoute />
   },
   {
     path: `/${Paths.OVERVIEW}`,
