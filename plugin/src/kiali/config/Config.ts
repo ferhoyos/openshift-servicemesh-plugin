@@ -1,4 +1,4 @@
-import deepFreeze from 'deep-freeze';
+import { deepFreeze } from '../utils/deepFreeze';
 import { UNIT_TIME, MILLISECONDS } from '../types/Common';
 import { t } from 'utils/I18nUtils';
 
@@ -127,6 +127,7 @@ const conf = {
       chatAI: (provider: string, model: string) => `api/chat/${provider}/${model}/ai`,
       chatDeleteConversations: 'api/chat/conversations',
       aiSessionUsage: `api/ai/usage/user`,
+      aiTroubleshooting: `api/ai/troubleshooting`,
       aiUsage: `api/ai/usage`,
       chatPrompts: 'api/chat/prompts',
       clustersApps: () => `api/clusters/apps`,
@@ -167,7 +168,6 @@ const conf = {
       namespaceInfo: (namespace: string) => `api/namespaces/${namespace}/info`,
       namespaceMetrics: (namespace: string) => `api/namespaces/${namespace}/metrics`,
       namespaceTls: (namespace: string) => `api/namespaces/${namespace}/tls`,
-      namespaceValidations: (namespace: string) => `api/namespaces/${namespace}/validations`,
       namespaces: 'api/namespaces',
       namespacesGraphElements: `api/namespaces/graph`,
       outboundTrafficPolicyMode: () => 'api/mesh/outbound_traffic_policy/mode',
@@ -208,7 +208,6 @@ const conf = {
       tracing: 'api/tracing',
       tracingDiagnose: 'api/tracing/diagnose',
       tracingErrorTraces: (namespace: string, app: string) => `api/namespaces/${namespace}/apps/${app}/errortraces`,
-      tracingTestConfig: 'api/tracing/check',
       tracingTrace: (idTrace: string) => `api/traces/${idTrace}`,
       workloadSpans: (namespace: string, workload: string) => `api/namespaces/${namespace}/workloads/${workload}/spans`,
       workloadTraces: (namespace: string, wkd: string) => `api/namespaces/${namespace}/workloads/${wkd}/traces`,
